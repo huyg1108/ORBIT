@@ -12,43 +12,10 @@ import torch
 import transformers
 from huggingface_hub import login
 from sklearn.model_selection import train_test_split
-from transformers import AutoProcessor, Qwen3VLForConditionalGeneration
 
 import steering
+from steering_io import load_model_and_processor
 from save import *
-
-
-def load_env_file(env_path: str = ".env"):
-    """Load KEY=VALUE pairs from a local env file (best-effort).
-
-    - Keeps existing os.environ values (does not override).
-    - Supports optional leading `export `.
-    - Ignores blank lines and comments starting with `#`.
-    """
-    if not env_path:
-        return
-    if not os.path.isfile(env_path):
-        return
-
-    with open(env_path, "r", encoding="utf-8") as f:
-        for raw_line in f:
-            line = raw_line.strip()
-            if not line or line.startswith("#"):
-                continue
-
-            if line.startswith("export "):
-                line = line[len("export ") :].strip()
-
-            if "=" not in line:
-                continue
-
-            key, value = line.split("=", 1)
-            key = key.strip()
-            value = value.strip().strip('"').strip("'")
-            if not key:
-                continue
-
-            os.environ.setdefault(key, value)
 
 # Function to parse command-line arguments
 def parse_arguments():
@@ -105,20 +72,7 @@ def main():
     args = parse_arguments()
     set_seed(args.seed)
 
-    # Load secrets from a local .env file (if present).
-    load_env_file(".env")
-
-    hf_token = os.environ.get("HF_TOKEN")
-    try:
-        if hf_token:
-            login(token=hf_token)
-        else:
-            login()
-    except Exception as e:
-        raise RuntimeError(
-            "Hugging Face auth failed. Set env var HF_TOKEN (recommended for SLURM/Kaggle) "
-            "or run `huggingface-cli login` to cache a token."
-        ) from e
+    # login(token="YOUR_HUGGINGFACE_TOKEN_HERE")
 
     print(args.task_name)
 
@@ -138,10 +92,7 @@ def main():
     df_dev = pd.read_csv(args.dev_csv)
     df_test = pd.read_csv(args.test_csv)
 
-    processor = AutoProcessor.from_pretrained(args.model_id)
-    model = Qwen3VLForConditionalGeneration.from_pretrained(
-        args.model_id, dtype="auto", device_map="auto"
-    )
+    model, processor = load_model_and_processor(args.model_id)
 
 
     CFG_STEER = steering.SteeringConfig()
@@ -163,28 +114,65 @@ def main():
 
     if args.mode == "steering":
         CFG_STEER.image_dir = args.dev_img_root
+
         df_dev_calib = df_dev.sample(
             n=min(CFG_STEER.calib_samples, len(df_dev)), random_state=args.seed
         ).reset_index(drop=True)
         V_global = steering.calibrate_global_shift(df_dev_calib, CFG_STEER, model, processor)
 
         if args.save_ckpt:
-            ckpt_path = args.ckpt_path or f"V_global_{args.claim_lang}_{args.evidence_lang}.pt"
+            ckpt_path = args.ckpt_path or f"v_shift/V_global_{CFG_STEER.claim_lang}_{CFG_STEER.lr_lang}_L{CFG_STEER.layer}.pt"
             save_V_global(V_global, CFG_STEER, ckpt_path)
+
+    elif args.mode == "bidir_steering":
+        # Calibrate bidirectional vectors on DEV only
+        CFG_STEER.image_dir = args.dev_img_root
+
+        df_dev_calib = df_dev.sample(
+            n=min(CFG_STEER.calib_samples, len(df_dev)), random_state=args.seed
+        ).reset_index(drop=True)
+
+        vectors = steering.calibrate_bidirectional_global_shifts(df_dev_calib, CFG_STEER, model, processor)
+
+        if args.save_ckpt:
+            ckpt_path = args.ckpt_path or f"v_shift/V_bidir_{CFG_STEER.claim_lang}_{CFG_STEER.lr_lang}_L{CFG_STEER.layer}.pt"
+            save_V_bidirectional(vectors, CFG_STEER, ckpt_path)
 
     elif args.mode == "evaluation":
         CFG_STEER.image_dir = args.test_img_root
         if args.ckpt_path is None:
             raise ValueError("--ckpt_path is required for mode=evaluation")
-        V_global = load_V_global(args.ckpt_path)
+
+        V_global = load_V_global(f"v_shift/V_global_{CFG_STEER.claim_lang}_{CFG_STEER.lr_lang}_L{CFG_STEER.layer}.pt")
+
         steer_df = steering.evaluate_activation_steering(
             df_test,
             CFG_STEER,
             V_global,
             model,
             processor,
-            output_csv=f"steering_global_{args.claim_lang}_{args.evidence_lang}.csv",
+            output_csv=f"../enhance_results/steering_global_{CFG_STEER.claim_lang}_{CFG_STEER.lr_lang}.csv",
         )
+
+    elif args.mode == "bidir_evaluation":
+        CFG_STEER.image_dir = args.test_img_root
+        if args.ckpt_path is None:
+            raise ValueError("--ckpt_path is required for mode=bidir_evaluation")
+
+        vectors = load_V_bidirectional(args.ckpt_path)
+        V_claim_global = vectors["claim_global"]
+        V_evidence_global = vectors["evidence_global"]
+
+        steering.evaluate_bidirectional_steering(
+            df_test,
+            CFG_STEER,
+            V_claim_global,
+            V_evidence_global,
+            model,
+            processor,
+            output_csv=f"../enhance_results/bidir_{CFG_STEER.claim_lang}_{CFG_STEER.lr_lang}.csv",
+        )
+
 
 if __name__ == "__main__":
     main()

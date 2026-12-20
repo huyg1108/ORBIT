@@ -7,13 +7,13 @@ class SteeringConfig:
     claim_lang: str = "en"
     lr_lang: str = "mi"
     teacher_lang: str = "en"
-    layer: int = -8  # negative => count from top of LM layers
-    lam: float = 0.35  # steering strength
+    layer: int = 8
+    lam: float = 0.3
 
     # Where to apply / estimate steering:
     #  - 'evidence': patch only evidence span tokens
     #  - 'decision': patch the last prompt token (most directly affects first generated token logits)
-    steer_target: str = "decision"
+    steer_target: str = "evidence"
 
     # How to aggregate per-sample shifts into one V_global_shift:
     #  - 'mean': plain average
@@ -29,7 +29,7 @@ class SteeringConfig:
 
     max_side: int = 480
     use_first_image_only: bool = True
-    image_dir: str = "/kaggle/input/datasets/huyg1122/mocheg-test-set/images/images/"
+    image_dir: str = "test_images/"
 
     # Evidence span markers (kept short to reduce tokenization issues)
     mark_start: str = "<EVID_START>"

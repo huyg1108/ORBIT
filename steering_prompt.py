@@ -1,6 +1,10 @@
 from steering_config import SteeringConfig
 
 
+CLAIM_MARK_START = "<CLAIM_START>"
+CLAIM_MARK_END = "<CLAIM_END>"
+
+
 def format_label(raw_label: str) -> str:
     cleaned = str(raw_label).strip().lower()
 
@@ -18,17 +22,20 @@ def build_prompt_with_evidence_markers(claim_text: str, evidence_text: str, cfg:
     if cfg.max_evidence_chars is not None:
         evidence_text = str(evidence_text)[: cfg.max_evidence_chars]
 
+    # NOTE: Keep markers on their own lines to be robust to chat template formatting.
     prompt = f"""Your task is to verify the truthfulness of the following claim using the provided text evidence and the accompanying image evidence.
 
-IMPORTANT: The strings {cfg.mark_start} and {cfg.mark_end} are just markers; ignore them.
+IMPORTANT: The marker strings are for processing only; ignore them.
 
 Classify the claim into exactly one of the following categories:
-- Supported: The combined text and image evidence confirms the claim is true.
-- Refuted: The combined text and image evidence prove the claim is false.
-- NEI (Not Enough Information): The combined evidence does not contain sufficient information to either support or refute the claim.
+- Supported
+- Refuted
+- NEI (Not Enough Information)
 
 Claim:
+{CLAIM_MARK_START}
 \"{claim_text}\"
+{CLAIM_MARK_END}
 
 Text Evidence:
 {cfg.mark_start}
