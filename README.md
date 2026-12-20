@@ -10,7 +10,7 @@ We propose **ORBIT**, a lightweight, training-free activation steering framework
 - **Inverse-Norm Adaptive Weighting**: Balances simultaneous claim and evidence interventions at inference time by inversely weighting each steering strength (`lambda_c`, `lambda_e`) by the relative vector norms, with automatic anchoring when one modality is already in the teacher language.
 - **Robust Span Localization**: Uses explicit boundary markers (`<CLAIM_START>`/`<CLAIM_END>` and `<EVID_START>`/`<EVID_END>`) paired with tokenizer offset mapping and an incremental decode fallback to patch exact token spans across diverse VLM tokenizers (e.g., Qwen3-VL, Gemma-4, LFM2-VL).
 
-At inference time, ORBIT operates purely on the low-resource inputs without requiring any translation or teacher signal, enabling compact Vision-Language Models (such as Qwen3-VL 4B) to achieve strong cross-lingual verification performance across `Supported`, `Refuted`, and `NEI` verdicts.
+At inference time, ORBIT operates purely on the low-resource inputs without requiring any translation or teacher signal, enabling SVLMs to achieve strong cross-lingual verification performance across `Supported`, `Refuted`, and `NEI` verdicts.
 
 ## Repository Structure
 
@@ -24,7 +24,7 @@ At inference time, ORBIT operates purely on the low-resource inputs without requ
 
 ## Installation
 
-Ensure you have Python 3.11 installed. Install the required dependencies using `pip`. Note that Qwen3-VL and recent Vision-Language Models require `transformers>=4.57.0`:
+Ensure you have Python 3.11 installed. Install the required dependencies using `pip`. Note that recent VLMs require `transformers>=4.57.0`:
 
 ```bash
 pip install torch "transformers>=4.57.0" accelerate qwen-vl-utils huggingface_hub pandas numpy scikit-learn pillow
@@ -141,11 +141,11 @@ python main.py \
 If you find this repository or our paper useful in your research, please consider citing:
 
 ```bibtex
-@inproceedings{trieu2026orbit,
+@inproceedings{trieu2027orbit,
   title={{ORBIT}: Offset-based Activation Steering for Cross-lingual Multimodal Fact Verification},
   author={Trieu, Huy and Nguyen-Tran, Duy-Minh and Nguyen, Thanh-Dat and Nguyen, Huy Tien and Le, Tung},
   booktitle={The Fifteenth International Conference on Learning Representations},
-  year={2026},
+  year={2027},
   url={https://openreview.net/forum?id=uAwsyUczIL},
 }
 ```
